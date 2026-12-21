@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -47,7 +48,15 @@ public class SneakerController {
 
     @PostMapping
     public ResponseEntity<Sneaker> create(@Valid @RequestBody Sneaker sneaker){
+
+        checkReleaseYear(sneaker);
         Sneaker saved = sneakerService.create(sneaker);
+
+        if (saved == null) {
+            // 409 Conflict: the request is well-formed, but it clashes with a row that is already there
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A sneaker " + sneaker.getBrand() + " " + sneaker.getModel() + " already exists");
+        }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -73,6 +82,17 @@ public class SneakerController {
 
 
         return ResponseEntity.noContent().build();
+    }
+
+    // A release year cannot be later than next year.
+    // An annotation such as @Max needs a fixed number, and next year changes every January,
+    // so this rule is checked here, in code, with the year of today's date.
+    private void checkReleaseYear(Sneaker sneaker) {
+        int nextYear = LocalDate.now().getYear() + 1;
+        if (sneaker.getReleaseYear() > nextYear) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The release year can not be later than " + nextYear);
+        }
     }
 
 
